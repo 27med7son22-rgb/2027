@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>فيلم جنى — النسخة الكاملة</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --panel: #14161f;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #eef2ff;
+      --muted: #9aa4c7;
+      --danger: #ff2a3c;
+      --paper: #f7ebd7;
+      --paper-edge: #e4d0b2;
+      --ink: #2b181b;
+      --accent: #d62839;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #121b3a 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .film-stage {
+      width: min(940px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .scene-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 250px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      background: #050a1e;
+    }
+
+    canvas#sceneCanvas,
+    video#scene4Video {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    canvas#sceneCanvas { image-rendering: pixelated; }
+
+    video#scene4Video {
+      position: absolute;
+      inset: 0;
+      object-fit: cover;
+      display: none;
+      z-index: 3;
+    }
+
+    .film-grain {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      opacity: 0.05;
+      background-image: radial-gradient(#fff 0.6px, transparent 0.6px);
+      background-size: 3px 3px;
+      z-index: 4;
+    }
+
+    .scene-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      font-size: clamp(9.5px, 2.8vw, 12px);
+      color: rgba(238, 242, 255, 0.92);
+      z-index: 8;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .scene-hud span {
+      max-width: 48%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .countdown-overlay {
+      position: absolute;
+      inset: 0;
+      padding: 0 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.94);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      text-shadow: 0 0 32px rgba(139, 233, 253, 0.7), 0 8px 28px rgba(0, 0, 0, 0.92);
+      z-index: 5;
+    }
+
+    .countdown-overlay.visible { opacity: 1; transform: scale(1); }
+
+    .countdown-label {
+      font-size: clamp(12px, 3vw, 18px);
+      letter-spacing: 0.12em;
+      color: rgba(238, 242, 255, 0.88);
+      overflow-wrap: anywhere;
+    }
+
+    .countdown-digits {
+      font-size: clamp(28px, 9.5vw, 104px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      line-height: 1.05;
+    }
+
+    .wait-overlay {
+      position: absolute;
+      inset: 0;
+      padding: 0 12px;
+      background: #000000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+    }
+
+    .wait-overlay.active { display: flex; }
+
+    .wait-text {
+      color: var(--danger);
+      font-size: clamp(26px, 11vw, 76px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-shadow: 0 0 26px rgba(255, 42, 60, 0.65);
+      animation: waitBlink 0.5s steps(2, start) infinite;
+      overflow-wrap: anywhere;
+    }
+
+    @keyframes waitBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .impact-flash {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 82%, rgba(255, 220, 170, 0.95), rgba(255, 110, 80, 0.35) 45%, transparent 75%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 7;
+    }
+
+    /* مشهد الرسالة (السحب + الورقة) */
+    .letter-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, #2c0b12, #160508 75%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 6;
+      overflow-y: auto;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .letter-overlay.active { display: flex; }
+
+    .letter-stage {
+      width: min(560px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin: auto 0;
+    }
+
+    .letter-hint {
+      font-size: clamp(12px, 2.8vw, 14px);
+      color: rgba(247, 235, 215, 0.88);
+      text-align: center;
+    }
+
+    .spool-area {
+      position: relative;
+      width: min(360px, 90%);
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    }
+
+    .spool-area.unrolling {
+      transform: translateY(-90px) scale(0.95);
+      opacity: 0;
+      pointer-events: none;
+      position: absolute;
+    }
+
+    .scroll-cylinder {
+      width: 100%;
+      height: 48px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #b88a58 0%, #f1d4a7 35%, #d9ad76 70%, #8f6438 100%);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+      position: relative;
+      z-index: 2;
+    }
+
+    .thread-svg {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      height: 150px;
+      overflow: visible;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    #threadPath {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 0;
+      filter: drop-shadow(0 0 6px rgba(255, 117, 143, 0.55));
+      transition: stroke-dashoffset 0.9s ease;
+    }
+
+    .spool-area.pulled #threadPath { stroke-dashoffset: 420; }
+
+    .pull-btn {
+      background: linear-gradient(135deg, var(--accent), #9e192b);
+      color: #fff;
+      border: 1px solid rgba(255, 214, 222, 0.35);
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(214, 40, 57, 0.35);
+    }
+
+    .letter-card {
+      width: 100%;
+      background: linear-gradient(180deg, #fbf3e4 0%, var(--paper) 65%, var(--paper-edge) 100%);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: clamp(18px, 4vw, 32px);
+      box-shadow: 0 24px 65px rgba(0, 0, 0, 0.65);
+      border-top: 6px solid var(--accent);
+      display: none;
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+      transition: opacity 0.7s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .letter-card.open {
+      display: block;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .letter-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1.5px solid rgba(214, 40, 57, 0.28);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .letter-greeting {
+      font-size: clamp(18px, 4vw, 26px);
+      font-weight: 800;
+      color: var(--accent);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .heart-svg { width: 38px; height: 34px; overflow: visible; flex-shrink: 0; }
+
+    #heartShape {
+      fill: rgba(214, 40, 57, 0);
+      stroke: var(--accent);
+      stroke-width: 2.5;
+      stroke-dasharray: 180;
+      stroke-dashoffset: 180;
+      transition: stroke-dashoffset 1.2s ease 0.25s, fill 0.8s ease 1s;
+    }
+
+    .letter-card.open #heartShape {
+      stroke-dashoffset: 0;
+      fill: rgba(214, 40, 57, 0.16);
+    }
+
+    .letter-body p {
+      font-size: clamp(13.5px, 2.8vw, 17px);
+      line-height: 1.85;
+      margin-bottom: 10px;
+    }
+
+    .letter-sign {
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #7c2230;
+      text-align: left;
+    }
+
+    .letter-actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .letter-actions button {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid rgba(214, 40, 57, 0.45);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    button, label.file-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition: 0.2s ease;
+    }
+
+    button:hover, label.file-btn:hover {
+      background: rgba(139, 233, 253, 0.18);
+      border-color: rgba(139, 233, 253, 0.5);
+    }
+
+    input[type="file"] { display: none; }
+
+    .scene-jump { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .scene-jump button {
+      padding: 6px 10px;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .code-window {
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+      direction: ltr;
+      text-align: left;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #1d202c;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .dots { display: flex; gap: 7px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+    .code-title { font-size: 12px; color: var(--muted); }
+
+    pre#codePreview {
+      padding: 14px 18px;
+      font-size: clamp(10.5px, 2.8vw, 12.5px);
+      line-height: 1.55;
+      color: #dfe6ff;
+      min-height: 120px;
+      max-height: 200px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .kw { color: #ff79c6; }
+    .fn { color: #8be9fd; }
+    .str { color: #f1fa8c; }
+    .num { color: #bd93f9; }
+    .prop { color: #50fa7b; }
+
+    @media (max-width: 640px) {
+      body { padding: 8px; gap: 10px; }
+      .scene-frame { aspect-ratio: 4 / 3; min-height: 280px; }
+      .code-window { display: none; }
+      button, label.file-btn { padding: 7px 10px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="film-stage">
+    <div class="scene-frame" id="sceneContainer">
+      <canvas id="sceneCanvas"></canvas>
+      <video id="scene4Video" src="scene4.mp4" playsinline loop preload="auto"></video>
+      <div class="film-grain"></div>
+
+      <div class="scene-hud">
+        <span id="sceneLabel">SCENE 01 / COUNTDOWN</span>
+        <span id="phaseBadge">00:00:03</span>
+      </div>
+
+      <div class="countdown-overlay" id="countdownOverlay">
+        <div class="countdown-label">NEXT SCENE IN</div>
+        <div class="countdown-digits" id="countdownDigits">00:00:03</div>
+      </div>
+
+      <div class="wait-overlay" id="waitOverlay">
+        <div class="wait-text">WAIT</div>
+      </div>
+
+      <div class="letter-overlay" id="letterOverlay">
+        <div class="letter-stage">
+          <p class="letter-hint" id="letterHint">اسحب الخيط أو اضغط الزر لفتح الرسالة</p>
+          <div class="spool-area" id="spoolArea" role="button" tabindex="0" aria-label="سحب الخيط لفتح الرسالة">
+            <div class="scroll-cylinder"></div>
+            <svg class="thread-svg" viewBox="0 0 240 160" aria-hidden="true">
+              <path id="threadPath" d="M120 0 C120 35, 75 55, 120 85 C165 115, 95 130, 126 155" />
+            </svg>
+          </div>
+          <button class="pull-btn" id="pullBtn" type="button">اسحب الخيط</button>
+
+          <article class="letter-card" id="letterCard">
+            <header class="letter-header">
+              <div class="letter-greeting">إليكِ بكل ود</div>
+              <svg class="heart-svg" viewBox="0 0 64 58" aria-hidden="true">
+                <path id="heartShape" d="M32 53 C32 53, 6 35, 6 18 C6 9, 13 4, 21 4 C26.5 4, 30.5 7.2, 32 11.2 C33.5 7.2, 37.5 4, 43 4 C51 4, 58 9, 58 18 C58 35, 32 53, 32 53 Z" />
+              </svg>
+            </header>
+            <div class="letter-body">
+              <p>أتمنى لكِ سنة مليانة بكل خير، وراحة بال، وأيام حلوة تيجي على قد قلبك وأحلى.</p>
+              <p>يا رب تكون سنة كلها فرحة وضحك من القلب، وخفّة في كل خطوة، وكل حاجة تقيلة تعدّي بهدوء وسهولة.</p>
+              <p>ربنا يكتب لكِ فيها بدايات بتنوّر طريقك، وناس تشبه طيبتك، وأخبار تفرحك من غير انتظار.</p>
+            </div>
+            <div class="letter-sign">سنة سعيدة وخفيفة عليكِ</div>
+            <div class="letter-actions">
+              <button id="refoldBtn" type="button">لفّ الرسالة تاني</button>
+              <button id="toVideoBtn" type="button">كمّل للفيديو</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="impact-flash" id="impactFlash"></div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button id="replayBtn">إعادة الفيلم</button>
+        <button id="toggleAutoBtn">تشغيل تلقائي: مفعّل</button>
+        <button id="nextLineBtn">التالي / تخطي</button>
+        <button id="soundBtn" style="display:none;">تشغيل الصوت</button>
+        <label class="file-btn" for="mediaInput">اختيار فيديو المشهد الأخير</label>
+        <input id="mediaInput" type="file" accept="video/*" />
+      </div>
+    </div>
+
+    <div class="scene-jump">
+      <button data-jump="sky">1. السماء</button>
+      <button data-jump="countdown">2. العداد والنيزك</button>
+      <button data-jump="tree">3. شجرة القلب</button>
+      <button data-jump="wait">4. WAIT</button>
+      <button data-jump="eye">5. العين الحمراء</button>
+      <button data-jump="letter">6. الرسالة</button>
+      <button data-jump="video4">7. الفيديو</button>
+    </div>
+
+    <div class="code-window">
+      <div class="code-header">
+        <div class="dots">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <span class="code-title" id="codeFileTitle">countdown.js</span>
+      </div>
+      <pre id="codePreview"></pre>
+    </div>
+  </div>
+
+  <script>
+    const COUNTDOWN_FROM = 3;
+    const TREE_COMPLETE_SECONDS = 5.4;
+    const WAIT_DURATION_SECONDS = 1.6;
+    const EYE_DURATION_SECONDS = 6.5;
+
+    const BAYER_4X4 = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5]
+    ];
+
+    const canvas = document.getElementById("sceneCanvas");
+    const ctx = canvas.getContext("2d");
+    const scene4Video = document.getElementById("scene4Video");
+    const container = document.getElementById("sceneContainer");
+    const codePreview = document.getElementById("codePreview");
+    const codeFileTitle = document.getElementById("codeFileTitle");
+    const sceneLabel = document.getElementById("sceneLabel");
+    const phaseBadge = document.getElementById("phaseBadge");
+    const countdownOverlay = document.getElementById("countdownOverlay");
+    const countdownDigits = document.getElementById("countdownDigits");
+    const waitOverlay = document.getElementById("waitOverlay");
+    const letterOverlay = document.getElementById("letterOverlay");
+    const spoolArea = document.getElementById("spoolArea");
+    const pullBtn = document.getElementById("pullBtn");
+    const letterCard = document.getElementById("letterCard");
+    const letterHint = document.getElementById("letterHint");
+    const impactFlash = document.getElementById("impactFlash");
+    const mediaInput = document.getElementById("mediaInput");
+    const soundBtn = document.getElementById("soundBtn");
+
+    const eyeCanvas = document.createElement("canvas");
+    const eyeCtx = eyeCanvas.getContext("2d");
+
+    let phase = "countdown";
+    let width = 0, height = 0;
+    let stars = [], autoPlay = true;
+    let countdownRemaining = COUNTDOWN_FROM, lastFrameMs = performance.now();
+    let meteor = { x: 0, y: 0, vx: 0, vy: 0, trail: [] }, shakeTime = 0, flashAlpha = 0;
+    let treeTime = 0, treeScroll = 0, blossoms = [], groundDots = [], branches = [];
+    let waitElapsed = 0, eyeTime = 0;
+
+    scene4Video.muted = false;
+    scene4Video.volume = 1;
+
+    const formatTimecode = (s) => {
+      const n = Math.max(0, Math.ceil(s));
+      return `${String(Math.floor(n / 3600)).padStart(2, "0")}:${String(Math.floor((n % 3600) / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+    };
+
+    const hash = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+    const smoothEdges = (v, e0, e1) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    const heartPoint = (a, s) => ({
+      x: 16 * Math.pow(Math.sin(a), 3) * s,
+      y: -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * s
+    });
+
+    function buildLoveTreeData() {
+      const scale = Math.min(width * 0.27, height * 0.34);
+      const cx = width * 0.5, groundY = height * 0.86;
+      branches = [];
+
+      const addSegment = (x0, y0, x1, y1, steps, thick, isRoot) => {
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          branches.push({
+            x: cx + (x0 + (x1 - x0) * u + (hash(i * 19 + x0) - 0.5) * thick * 0.8) * scale,
+            y: groundY + (y0 + (y1 - y0) * u) * scale,
+            size: Math.max(3, Math.round(thick * scale * 0.45)),
+            color: isRoot ? "#4a2a24" : (u > 0.6 ? "#6b3b32" : "#3a211d"),
+            order: isRoot ? 0.05 : 0.1 + u * 0.35
+          });
+        }
+      };
+
+      addSegment(0, 0, 0, -0.78, 22, 0.095, false);
+      for (let i = 0; i < 7; i++) {
+        const ang = -Math.PI + (i / 6) * Math.PI;
+        addSegment(0, -0.04, Math.cos(ang) * 0.24, 0.05 + Math.abs(Math.sin(ang)) * 0.06, 8, 0.045, true);
+      }
+      [[-0.36, -1.08], [-0.54, -1.32], [-0.24, -1.42], [0, -1.25], [0.24, -1.42], [0.54, -1.32], [0.36, -1.08], [-0.18, -0.95], [0.18, -0.95]]
+        .forEach(([tx, ty], idx) => addSegment(0, -0.66 - (idx % 3) * 0.06, tx, ty, 14, 0.042, false));
+
+      blossoms = Array.from({ length: 1800 }, (_, i) => {
+        const a = hash(i * 5) * Math.PI * 2;
+        const r = Math.pow(hash(i * 5 + 1), 0.42);
+        const h = heartPoint(a, 0.058 * scale);
+        const bx = cx + h.x * r + (hash(i * 7.1) - 0.5) * 14;
+        const by = groundY - scale * 0.96 + h.y * r + (hash(i * 9.3) - 0.5) * 14;
+        const light = Math.max(0, Math.min(1, (groundY - by) / (scale * 1.95)));
+        const hRnd = hash(i * 13.7);
+        const color = r > 0.92 && hRnd > 0.4 ? "#5c1b29" : (light > 0.65 || hRnd > 0.72 ? "#ff9bb3" : (hRnd > 0.35 ? "#e85476" : "#b82d4d"));
+        return {
+          baseX: bx, baseY: by,
+          size: Math.max(3, Math.round(scale * 0.032 * (0.75 + hash(i * 3.1) * 0.7))),
+          color, order: 0.25 + light * 0.65 + hash(i * 2.7) * 0.15,
+          phase: hash(i * 11.1) * Math.PI * 2, fallSpeed: 0.25 + hash(i * 17.3) * 0.75, isFalling: i % 11 === 0
+        };
+      });
+
+      groundDots = Array.from({ length: 420 }, (_, i) => ({
+        x: cx + (hash(i * 31.7) - 0.5) * scale * 2.2,
+        y: groundY + 4 + hash(i * 41.9) * 34,
+        size: Math.max(3, Math.round(scale * 0.028)),
+        color: hash(i * 59.1) > 0.5 ? "#e05274" : "#9e2945"
+      }));
+    }
+
+    const setDimensions = function () {
+      const rect = container.getBoundingClientRect();
+      width = Math.max(320, Math.floor(rect.width));
+      height = Math.max(220, Math.floor(rect.height));
+      canvas.width = width;
+      canvas.height = height;
+      eyeCanvas.width = 210;
+      eyeCanvas.height = 120;
+      initStars();
+      buildLoveTreeData();
+      renderCodePreview();
+    };
+
+    function renderCodePreview() {
+      if (phase === "video4") {
+        codeFileTitle.textContent = "final_video.js";
+        codePreview.innerHTML = `<span class="kw">const</span> video = document.<span class="fn">getElementById</span>(<span class="str">"scene4Video"</span>);\nvideo.<span class="prop">muted</span> = <span class="num">${scene4Video.muted}</span>;\nvideo.<span class="fn">play</span>();`;
+      } else if (phase === "letter") {
+        codeFileTitle.textContent = "letter.html";
+        codePreview.innerHTML = `<span class="fn">// اسحب الخيط لفتح الرسالة</span>\n<span class="kw">const</span> mood = <span class="str">"فرحة وخفة"</span>;`;
+      } else if (phase === "wait" || phase === "eye") {
+        codeFileTitle.textContent = "crimson_eye.py";
+        codePreview.innerHTML = `<span class="kw">def</span> <span class="fn">render_crimson_eye</span>():\n  <span class="prop">state</span> = <span class="str">"${phase === "wait" ? "WAIT" : "CRIMSON_EYE_OPEN"}"</span>`;
+      } else if (phase === "tree") {
+        codeFileTitle.textContent = "tree.c";
+        codePreview.innerHTML = `<span class="fn">// tree.c</span>\n<span class="prop">scroll</span> = <span class="num">${Math.floor(treeScroll) % 18}</span>;`;
+      } else {
+        codeFileTitle.textContent = "countdown.js";
+        codePreview.innerHTML = `<span class="kw">const</span> timer = <span class="str">"${formatTimecode(countdownRemaining)}"</span>;`;
+      }
+    }
+
+    function initStars() {
+      stars = Array.from({ length: Math.floor((width * height) / 3800) }, () => ({
+        x: Math.random() * width, y: Math.random() * (height * 0.78),
+        r: Math.random() * 1.6 + 0.4, phase: Math.random() * Math.PI * 2, speed: Math.random() * 0.03 + 0.01
+      }));
+    }
+
+    const hideVideo4 = () => { scene4Video.pause(); scene4Video.style.display = "none"; };
+    const clearOverlays = () => {
+      countdownOverlay.classList.remove("visible");
+      waitOverlay.classList.remove("active");
+      letterOverlay.classList.remove("active");
+    };
+
+    function resetLetterState() {
+      letterCard.classList.remove("open");
+      spoolArea.classList.remove("unrolling", "pulled");
+      pullBtn.style.display = "inline-block";
+      letterHint.textContent = "اسحب الخيط أو اضغط الزر لفتح الرسالة";
+    }
+
+    function openLetterState() {
+      spoolArea.classList.add("pulled");
+      pullBtn.style.display = "none";
+      letterHint.textContent = "بتمنالك سنة خفيفة ومليانة فرحة";
+      setTimeout(() => {
+        spoolArea.classList.add("unrolling");
+        letterCard.classList.add("open");
+      }, 320);
+    }
+
+    function setPhase(next, label, badge, overlay = null) {
+      phase = next;
+      if (next !== "video4") hideVideo4();
+      clearOverlays();
+      if (overlay === "countdown") countdownOverlay.classList.add("visible");
+      if (overlay === "wait") waitOverlay.classList.add("active");
+      if (overlay === "letter") letterOverlay.classList.add("active");
+      sceneLabel.textContent = label;
+      phaseBadge.textContent = badge;
+      renderCodePreview();
+    }
+
+    function startSky() { shakeTime = 0; flashAlpha = 0; setPhase("sky", "SCENE 01 / NIGHT SKY", "SKY"); }
+
+    function startCountdown() {
+      shakeTime = 0; flashAlpha = 0;
+      countdownRemaining = COUNTDOWN_FROM;
+      countdownDigits.textContent = formatTimecode(countdownRemaining);
+      setPhase("countdown", "SCENE 02 / COUNTDOWN", "00:00:03", "countdown");
+    }
+
+    function launchMeteor() {
+      const sx = width * 0.78, sy = -40, frames = 34;
+      meteor = { x: sx, y: sy, vx: (width * 0.5 - sx) / frames, vy: (height * 0.86 - sy) / frames, trail: [] };
+      setPhase("meteor", "SCENE 02 / METEOR", "IMPACT");
+    }
+
+    function triggerImpactTree() {
+      shakeTime = 24; flashAlpha = 0.95; treeTime = 0;
+      setPhase("tree", "SCENE 02 / TREE.C", "BLOOM");
+    }
+
+    function startWaitScreen() { waitElapsed = 0; setPhase("wait", "SCENE 03 / WAIT", "WAIT", "wait"); }
+
+    function startCrimsonEye() {
+      eyeTime = 0; flashAlpha = 0.25;
+      setPhase("eye", "SCENE 03 / CRIMSON EYE", "ACTIVE");
+    }
+
+    function startLetterScene() {
+      resetLetterState();
+      setPhase("letter", "SCENE 04 / LETTER", "PULL", "letter");
+    }
+
+    function startVideo4() {
+      setPhase("video4", "SCENE 05 / VIDEO", scene4Video.muted ? "MUTED" : "SOUND ON");
+      scene4Video.style.display = "block";
+      scene4Video.currentTime = 0;
+      scene4Video.play().then(() => {
+        soundBtn.style.display = "none";
+      }).catch(() => {
+        soundBtn.style.display = "inline-block";
+      });
+    }
+
+    function drawScene04Fallback() {
+      const t = performance.now() * 0.001;
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, "#0b132b"); grad.addColorStop(0.6, "#1c2541"); grad.addColorStop(1, "#090c14");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = "rgba(255, 236, 190, 0.85)";
+      ctx.beginPath(); ctx.arc(width * 0.78, height * 0.22, Math.min(width, height) * 0.06, 0, Math.PI * 2); ctx.fill();
+
+      const baseY = height * 0.82;
+      ctx.fillStyle = "#070910";
+      ctx.fillRect(width * 0.16, baseY - height * 0.34, width * 0.09, height * 0.34);
+      ctx.fillRect(width * 0.25, baseY - height * 0.22, width * 0.14, height * 0.22);
+      ctx.fillRect(width * 0.36, baseY - height * 0.40, width * 0.07, height * 0.40);
+
+      for (let i = 0; i < 28; i++) {
+        const x = (i / 28) * width, sway = Math.sin(t * 1.6 + i) * 6;
+        ctx.fillStyle = "#0c131d";
+        ctx.beginPath(); ctx.moveTo(x, baseY + 25); ctx.lineTo(x + 18 + sway, baseY - 28); ctx.lineTo(x + 36, baseY + 25); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    function drawNightSkyBase() {
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, "#05091a"); sky.addColorStop(0.55, "#112252"); sky.addColorStop(1, "#090d16");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height);
+      for (const s of stars) {
+        s.phase += s.speed;
+        ctx.fillStyle = `rgba(220, 235, 255, ${(0.35 + 0.65 * Math.abs(Math.sin(s.phase))).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      const hillY = height * 0.83;
+      ctx.fillStyle = "#07090f";
+      ctx.beginPath(); ctx.moveTo(0, height); ctx.quadraticCurveTo(width * 0.25, hillY - 18, width * 0.55, hillY + 6);
+      ctx.quadraticCurveTo(width * 0.8, hillY + 22, width, hillY - 6); ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
+    }
+
+    function drawMeteorPhase() {
+      drawNightSkyBase();
+      const groundY = height * 0.86;
+      ctx.fillStyle = "#07090f"; ctx.fillRect(0, groundY, width, height - groundY);
+      meteor.x += meteor.vx; meteor.y += meteor.vy;
+      meteor.trail.push({ x: meteor.x, y: meteor.y });
+      if (meteor.trail.length > 22) meteor.trail.shift();
+      meteor.trail.forEach((pt, i) => {
+        const r = (i + 1) / meteor.trail.length;
+        ctx.fillStyle = `rgba(255, ${Math.floor(110 + r * 120)}, 90, ${(r * 0.65).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 14, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = "#fff5d6"; ctx.beginPath(); ctx.arc(meteor.x, meteor.y, 9, 0, Math.PI * 2); ctx.fill();
+      if (meteor.y >= groundY) triggerImpactTree();
+    }
+
+    function drawLoveTree(dt) {
+      ctx.fillStyle = "#060508"; ctx.fillRect(0, 0, width, height);
+      const groundY = height * 0.86;
+      treeTime += dt; treeScroll += 0.14;
+      const grow = Math.min(1, treeTime / 3.2), wind = Math.sin(treeTime * 1.3) * 6.5;
+      ctx.fillStyle = "#120c10"; ctx.fillRect(0, groundY, width, height - groundY);
+
+      groundDots.slice(0, Math.floor(groundDots.length * Math.min(1, treeTime / 4))).forEach((g) => {
+        ctx.fillStyle = g.color; ctx.fillRect(Math.round(g.x), Math.round(g.y), g.size, Math.max(2, Math.round(g.size * 0.65)));
+      });
+      branches.forEach((b) => {
+        if (b.order <= grow) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(Math.round(b.x + (groundY - b.y) * 0.025 * Math.sin(treeTime * 1.3)), Math.round(b.y), b.size, b.size);
+        }
+      });
+      blossoms.forEach((p) => {
+        if (p.order > grow) return;
+        const tLocal = Math.max(0, treeTime - p.order * 2.5);
+        let px = p.baseX + wind * ((groundY - p.baseY) / (height * 0.65)), py = p.baseY;
+        if (p.isFalling && tLocal > 0.6) {
+          const cycle = (tLocal * p.fallSpeed * 28) % (groundY - p.baseY + 26);
+          px += Math.sin(treeTime * 1.8 + p.phase) * 14 + cycle * 0.22; py += cycle;
+        }
+        ctx.fillStyle = p.color; ctx.fillRect(Math.round(px), Math.round(py), p.size, p.size);
+      });
+      if (autoPlay && treeTime >= TREE_COMPLETE_SECONDS) startWaitScreen();
+    }
+
+    function drawCrimsonEye(dt) {
+      eyeTime += dt;
+      const easeOpen = 1 - Math.pow(1 - Math.min(1, eyeTime / 1.15), 2.2);
+      const gazeX = Math.sin(eyeTime * 0.72) * 0.36, gazeY = Math.sin(eyeTime * 1.2) * 0.04;
+      const slitPulse = 1 - 0.55 * Math.pow(Math.max(0, Math.cos(eyeTime * 0.65)), 8);
+      const ew = eyeCanvas.width, eh = eyeCanvas.height, img = eyeCtx.createImageData(ew, eh), data = img.data;
+      const cx = ew * 0.5, cy = eh * 0.52, rx = ew * 0.45, ry = eh * 0.36 * Math.max(0.05, easeOpen);
+
+      for (let y = 0; y < eh; y++) {
+        const ny = (y - cy) / Math.max(1, ry);
+        for (let x = 0; x < ew; x++) {
+          const nx = (x - cx) / rx, idx = (y * ew + x) * 4;
+          const lidDist = nx * nx * 0.92 + ny * ny * (1 + Math.pow(Math.abs(nx), 1.65) * 0.45);
+          if (lidDist > 1.02) { data[idx] = 4; data[idx + 1] = 2; data[idx + 2] = 3; data[idx + 3] = 255; continue; }
+
+          const dx = (x - (cx + gazeX * rx * 0.58)) / (ew * 0.165);
+          const dy = (y - (cy + gazeY * ry * 0.3)) / (eh * 0.31);
+          const dist = Math.hypot(dx, dy), angle = Math.atan2(dy, dx);
+          const veinSharp = Math.pow(Math.max(0, Math.sin(angle * 16 + nx * 11 + eyeTime * 0.4) * Math.cos(ny * 14 - nx * 7)), 3);
+          const peachLight = Math.pow(Math.max(0, 1 - Math.abs(ny) * 0.85), 1.3) * Math.max(0, 1 - Math.abs(nx) * 0.65);
+
+          let r = 0, g = 0, b = 0;
+          if (Math.hypot(dx / (0.28 * slitPulse), dy / 0.33) < 1) {
+            const glint = Math.hypot(dx + 0.08, dy + 0.12) < 0.065;
+            r = glint ? 255 : 10; g = glint ? 160 : 1; b = glint ? 160 : 2;
+          } else if (dist < 1.02) {
+            const rays = 0.52 + 0.48 * Math.cos(angle * 36 + Math.sin(eyeTime * 0.9) * 0.25);
+            const boost = rays * (0.72 + 0.28 * Math.sin(dist * 32)) * (0.85 + smoothEdges(dist, 0.25, 1.02) * 0.45);
+            r = Math.min(255, 225 * boost + 55); g = Math.min(255, 18 * boost + (rays > 0.88 ? 24 : 0)); b = Math.min(255, 16 * boost);
+          } else {
+            const shade = Math.max(0, 1 - lidDist * 0.75);
+            r = Math.min(255, (235 * peachLight + 145 * veinSharp + 45) * shade);
+            g = Math.min(255, (118 * peachLight + 28 * veinSharp) * shade);
+            b = Math.min(255, (72 * peachLight + 14 * veinSharp) * shade);
+          }
+
+          const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
+          const lum = (r * 0.55 + g * 0.35 + b * 0.1) / 255;
+          const dither = (lum + (threshold - 0.5) * 0.34) > 0.12 ? 1 : 0.14;
+          const scan = y % 2 === 0 ? 1.05 : 0.72;
+          data[idx] = Math.max(0, Math.min(255, r * dither * 1.32 * scan));
+          data[idx + 1] = Math.max(0, Math.min(255, g * dither * 1.15 * scan));
+          data[idx + 2] = Math.max(0, Math.min(255, b * dither * 1.1 * scan));
+          data[idx + 3] = 255;
+        }
+      }
+
+      eyeCtx.putImageData(img, 0, 0);
+      ctx.fillStyle = "#040203"; ctx.fillRect(0, 0, width, height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(eyeCanvas, width * 0.05, height * 0.08, width * 0.9, height * 0.84);
+      if (autoPlay && eyeTime >= EYE_DURATION_SECONDS) startLetterScene();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.1, (now - lastFrameMs) / 1000); lastFrameMs = now;
+      if (phase === "countdown") {
+        countdownRemaining = Math.max(0, countdownRemaining - dt);
+        countdownDigits.textContent = formatTimecode(countdownRemaining);
+        phaseBadge.textContent = formatTimecode(countdownRemaining);
+        if (countdownRemaining <= 0) launchMeteor();
+      } else if (phase === "wait") {
+        waitElapsed += dt;
+        if (autoPlay && waitElapsed >= WAIT_DURATION_SECONDS) startCrimsonEye();
+      }
+
+      ctx.save();
+      if (shakeTime > 0) {
+        const mag = (--shakeTime) * 0.45;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+      if (phase === "sky" || phase === "countdown") drawNightSkyBase();
+      else if (phase === "meteor") drawMeteorPhase();
+      else if (phase === "tree") drawLoveTree(dt);
+      else if (phase === "wait") { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, width, height); }
+      else if (phase === "eye") drawCrimsonEye(dt);
+      else if (phase === "video4" && (scene4Video.readyState < 2 || scene4Video.paused)) drawScene04Fallback();
+      ctx.restore();
+
+      impactFlash.style.opacity = flashAlpha > 0 ? flashAlpha.toFixed(2) : "0";
+      flashAlpha = Math.max(0, flashAlpha - 0.045);
+      requestAnimationFrame(loop);
+    }
+
+    function nextStep() {
+      if (phase === "sky") startCountdown();
+      else if (phase === "countdown") launchMeteor();
+      else if (phase === "meteor") triggerImpactTree();
+      else if (phase === "tree") startWaitScreen();
+      else if (phase === "wait") startCrimsonEye();
+      else if (phase === "eye") startLetterScene();
+      else if (phase === "letter") startVideo4();
+      else startCountdown();
+    }
+
+    spoolArea.addEventListener("click", openLetterState);
+    spoolArea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLetterState(); }
+    });
+    pullBtn.addEventListener("click", openLetterState);
+    document.getElementById("refoldBtn").addEventListener("click", resetLetterState);
+    document.getElementById("toVideoBtn").addEventListener("click", startVideo4);
+
+    document.getElementById("nextLineBtn").addEventListener("click", nextStep);
+    document.getElementById("replayBtn").addEventListener("click", startCountdown);
+    document.getElementById("toggleAutoBtn").addEventListener("click", (e) => {
+      autoPlay = !autoPlay;
+      e.target.textContent = `تشغيل تلقائي: ${autoPlay ? "مفعّل" : "متوقف"}`;
+    });
+
+    soundBtn.addEventListener("click", () => {
+      scene4Video.muted = false;
+      scene4Video.volume = 1;
+      scene4Video.play().then(() => {
+        soundBtn.style.display = "none";
+        phaseBadge.textContent = "SOUND ON";
+        renderCodePreview();
+      }).catch(() => {});
+    });
+
+    const jumps = {
+      sky: startSky,
+      countdown: startCountdown,
+      tree: triggerImpactTree,
+      wait: startWaitScreen,
+      eye: startCrimsonEye,
+      letter: startLetterScene,
+      video4: startVideo4
+    };
+    document.querySelectorAll("[data-jump]").forEach((btn) => btn.addEventListener("click", () => jumps[btn.dataset.jump]?.()));
+
+    mediaInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      scene4Video.src = URL.createObjectURL(file);
+      startVideo4();
+    });
+
+    window.addEventListener("resize", setDimensions);
+    setDimensions();
+    startCountdown();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
